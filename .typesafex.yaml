@@ -1,26 +1,23 @@
-# primary purposes Human readable 
+# TypeSafeX project configuration
+#  1. default enforcement mode (strict | warn | off)
+#  2. which plugins are enabled
+#  3. test-generation and reporting options
+# Command-line options override these values.
 
-# 1. Defines the default mode of enforcement(strict,warn,off)
-# 2. Enables/control plugins
-# 3. sets logging,debuging, test-gen options
-# 4. Allows per-project consistency for teams or CI
-
-mode: strict # defualt strict|warn|off
+mode: strict
+raise_on_violation: false   # strict mode: raise ContractViolationError instead of only logging
 
 plugins:
-  # list of plugins to enable
   enabled: true
-  paths:
-    - plugins/slack_notifier.py
-    - plugins/test_collector.py
-    - plugins/violation_counter.py
+  paths:                     # dotted module names or .py file paths
+    - typesafex.plugins.violation_counter
+    - typesafex.plugins.test_collector
+    # - typesafex.plugins.slack_notifier   # needs TYPESAFEX_SLACK_WEBHOOK
 
 test_generation:
-   export_test_stub: false
-   export_stub_path: tests/generated
-   include_docstring: true
+  export_test_stub: false
+  export_stub_path: tests/generated
 
 reporting:
-  enabled: true
   export_report: false
   json_file_path: reports/violations.json

@@ -1,20 +1,18 @@
 """
-Small demo for TypeSafeX. Run it with:
+TypeSafeX demo. Try:
 
     typesafex check examples/demo.py
     typesafex check examples/demo.py --mode warn
-    typesafex check examples/demo.py --ci
+    typesafex check examples/demo.py --ci --report
 """
+import asyncio
 from typing import Dict, List, Optional
 
-from decorators.ensure_types import ensure_types
-from decorators.ensures import ensures
-from decorators.requires import requires
-from decorators.no_check import no_check
+from typesafex import ensure_types, ensures, no_check, requires
 
 
 @ensure_types
-def greet(name: str, times: int) -> str:
+def greet(name: str, times: int = 1) -> str:
     return f"hello, {name}! " * times
 
 
@@ -24,24 +22,34 @@ def average(scores: Dict[str, List[int]]) -> Optional[float]:
     return sum(values) / len(values) if values else None
 
 
-@requires({"amount": [("amount > 0", lambda amount: amount > 0)]})
-@ensures(("balance >= 0", lambda balance: balance >= 0))
+@ensure_types
+@requires(amount=lambda amount: amount > 0)
+@ensures(lambda balance: balance >= 0)
 def withdraw(balance: int, amount: int) -> int:
     return balance - amount
 
 
+@ensure_types
+@ensures(lambda result: 0 <= result <= 100)
+async def fetch_score(user_id: int) -> int:
+    await asyncio.sleep(0)
+    return user_id * 10
+
+
 @no_check
 @ensure_types
-def unchecked(x: int) -> int:
+def legacy(x: int) -> int:
     return x
 
 
 if __name__ == "__main__":
-    greet("Ada", 2)                       # ok
-    greet(42, 2)                          # type violation: name must be str
+    greet("Ada")                          # ok
+    greet(42)                             # type violation: name must be str
     average({"math": [90, 80]})           # ok
     average({"math": [90, 80.5]})         # type violation: list items must be int
     withdraw(100, 30)                     # ok
-    withdraw(100, -5)                     # precondition violation
+    withdraw(100, -5)                     # precondition violation (call is blocked)
     withdraw(10, 50)                      # postcondition violation
-    unchecked("not an int")               # ignored thanks to @no_check
+    asyncio.run(fetch_score(3))           # ok
+    asyncio.run(fetch_score(42))          # async postcondition violation
+    legacy("not an int")                  # ignored thanks to @no_check
