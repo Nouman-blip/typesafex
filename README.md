@@ -117,6 +117,8 @@ typesafex check app.py --report                # write reports/violations.json
 typesafex check app.py --export-test           # write suggested tests to tests/generated/
 typesafex check app.py --ci                    # exit 1 on any violation
 typesafex check app.py --mode warn --ci --fail-on-warn
+typesafex check app.py --quiet                 # log violations only, not the suggested tests
+typesafex check app.py --log-level debug       # or info, warning, error
 typesafex plugins | typesafex config | typesafex version
 ```
 

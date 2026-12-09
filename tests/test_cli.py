@@ -54,3 +54,43 @@ def test_other_commands():
     assert runner.invoke(app, ["version"]).exit_code == 0
     assert "ViolationCounter" in runner.invoke(app, ["plugins"]).output
     assert "mode" in runner.invoke(app, ["config"]).output
+
+
+LEVEL_PROBE = (
+    "import logging\n"
+    "print('level=' + logging.getLevelName(logging.getLogger('typesafex').level))\n"
+)
+
+
+def _probe(tmp_path, *options):
+    script = tmp_path / "probe.py"
+    script.write_text(LEVEL_PROBE)
+    return runner.invoke(app, ["check", str(script), *options])
+
+
+def test_quiet_sets_the_warning_level_for_the_run_and_restores_it(tmp_path):
+    import logging
+
+    logger = logging.getLogger("typesafex")
+    before = logger.level
+    result = _probe(tmp_path, "--quiet")
+    assert result.exit_code == 0, result.output
+    assert "level=WARNING" in result.output
+    assert logger.level == before
+
+
+def test_log_level_sets_the_level_case_insensitively(tmp_path):
+    assert "level=DEBUG" in _probe(tmp_path, "--log-level", "debug").output
+    assert "level=ERROR" in _probe(tmp_path, "--log-level", "ERROR").output
+
+
+def test_without_options_the_level_is_unchanged(tmp_path):
+    import logging
+
+    expected = logging.getLevelName(logging.getLogger("typesafex").level)
+    assert f"level={expected}" in _probe(tmp_path).output
+
+
+def test_invalid_log_level_and_conflicting_options_are_rejected(tmp_path):
+    assert _probe(tmp_path, "--log-level", "loud").exit_code == 2
+    assert _probe(tmp_path, "--quiet", "--log-level", "info").exit_code == 2
