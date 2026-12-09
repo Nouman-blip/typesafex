@@ -9,6 +9,8 @@ class TestCollector(PluginBase):
     """
     collect test stub generated to a file
     """
+    __test__ = False  # not a pytest test class
+
     def __init__(self):
         super().__init__()
         # load the config of test_generated from .typesafex.yaml

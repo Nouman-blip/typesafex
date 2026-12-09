@@ -1,5 +1,6 @@
-from typing import (Callable, Any, List, Dict, Optional, Union, Tuple, Set, get_origin, get_args )
+from typing import (Callable, Any, List, Dict, Optional, Union, Tuple, Set, FrozenSet, TypeVar, get_origin, get_args )
 import inspect
+import types
 
 class TypeChecker:
     """
@@ -17,9 +18,29 @@ class TypeChecker:
             bool: True or False
         """
 
+        # an annotation of `None` means the value must be None
+        if expected_type is None:
+            return value is None
+
         origin = get_origin(expected_type)  # origin will None if expected is class type otherwise typing.Union etc.
         args = get_args(expected_type)  # args will () empty if expected type is class type other wise of typing  args(<'class',str>,...)
         
+        #handle Any
+        if expected_type is Any:
+            return True
+
+        # handle TypeVar (e.g. T): accept anything that satisfies its bound/constraints
+        if isinstance(expected_type, TypeVar):
+            if expected_type.__constraints__:
+                return any(TypeChecker._valid_type(value, c) for c in expected_type.__constraints__)
+            if expected_type.__bound__ is not None:
+                return TypeChecker._valid_type(value, expected_type.__bound__)
+            return True
+
+        # treat PEP 604 unions (int | None) the same as typing.Union
+        if origin is types.UnionType:
+            origin = Union
+
         # handle Optional[X] which is Union[X,NoneType]
         if origin is Union and type(None) in args:
             # extract non none args
@@ -39,7 +60,7 @@ class TypeChecker:
                 return False
             if not args:
                 return True
-            return all(TypeChecker._valid_type(value, arg[0]) for arg in args)
+            return all(TypeChecker._valid_type(item, args[0]) for item in value)
         
         #handle Dict[K,V]
         if origin in (dict, Dict):
@@ -48,19 +69,15 @@ class TypeChecker:
             if not args:
                 return True
             key_type, val_type=args    
-            return all(TypeChecker._valid_type(key_type, k) and TypeChecker._valid_type(val_type, v) for k, v in value.items())  #e.g: {"say":['opps',4]}
+            return all(TypeChecker._valid_type(k, key_type) and TypeChecker._valid_type(v, val_type) for k, v in value.items())  #e.g: {"say":['opps',4]}
         
-        #handle Any
-        if expected_type is Any:
-            return True
-        
-        # handle Set[X]
-        if origin in (set, Set):
-            if not isinstance(value, set):
+        # handle Set[X] / FrozenSet[X]
+        if origin in (set, Set, frozenset, FrozenSet):
+            if not isinstance(value, origin):
                 return False
             if not args:
                 return True
-            return all(TypeChecker._valid_type(value, arg) for arg in args)
+            return all(TypeChecker._valid_type(item, args[0]) for item in value)
             
         # handle Tuple[T1,T2,...]
         if origin in (tuple, Tuple):
@@ -71,7 +88,10 @@ class TypeChecker:
             # handle variable length Tuple[T1,...]
             if len(args) == 2 and args[1] is Ellipsis:
                 # varaible but same type could be any length of variable like Tupel[int,...] (1,2,4,8,.,.,.)
-                return all(TypeChecker._valid_type(item, arg[0]) for item in value)
+                return all(TypeChecker._valid_type(item, args[0]) for item in value)
+            # empty tuple: Tuple[()]
+            if args == ((),):
+                return len(value) == 0
             # fixed length 
             if len(args) != len(value):
                 return False
@@ -105,40 +125,50 @@ class TypeChecker:
 
 
     @staticmethod
-    def validate_func_types_and_return(func:Callable,*args:Any,result:Any,**kwargs:Any)->List:
+    def validate_args(func: Callable, *args: Any, **kwargs: Any) -> Dict[str, List[Any]]:
+        """
+        Validate the arguments of a call against the function's annotations.
+        return:
+            {arg_name: [value, reason]} for every argument with the wrong type
+        """
+        bound = inspect.signature(func).bind(*args, **kwargs)
+        annotations = func.__annotations__
+        violations = {}
+        for name, value in bound.arguments.items():
+            if name in annotations and name != 'return':
+                expected = annotations[name]
+                if not TypeChecker._valid_type(value, expected):
+                    reason = f"Argument '{name}' must be of type '{expected}', but got '{type(value)}'"
+                    violations[name] = [value, reason]
+        return violations
+
+    @staticmethod
+    def validate_return(func: Callable, result: Any) -> Dict[str, List[Any]]:
+        """
+        Validate a return value against the function's return annotation
+        (skipped when there is no return annotation).
+        return:
+            {'return': [result, reason]} if it has the wrong type, else {}
+        """
+        expected = inspect.signature(func).return_annotation
+        if expected is inspect.Signature.empty or TypeChecker._valid_type(result, expected):
+            return {}
+        reason = f"Return type mismatch: expected {expected}, got {type(result)}"
+        return {'return': [result, reason]}
+
+    @staticmethod
+    def validate_func_types_and_return(func:Callable,*args:Any,result:Any,**kwargs:Any)->Dict[str, List[Any]]:
         """
         using the inspect signature tool to validate the args of a function
         Args:
            func: function to _valid its argument 
            *args: positional arguments of the function
+           result: the value the function returned
            **kwargs: keyword arguments of the function
         
         return: 
-            violtations: List of violation occure for this function
+            violtations: {name: [value, reason]} for this function
         """
-        sig = inspect.signature(func)
-        # bound the arguments as correct maping like in tuple which belong 
-        bound = sig.bind(*args, **kwargs)
-        # function return type
-        original_func_return_type = sig.return_annotation
-        return_value_type=type(result)
-        annotations = func.__annotations__
-        
-        
-        violations = {}
-        # if no return annotation, skip validation
-        if original_func_return_type is inspect.Signature.empty:
-            violations['return'] = [result, ""]
-         # check if the result is an instance of the annotated return type
-        if not TypeChecker._valid_type(result, original_func_return_type):
-            reason = f"Return type mismatch: expected {original_func_return_type}, got {return_value_type}"
-            violations[original_func_return_type] = [result,reason]
-
-        for name, value in bound.arguments.items():
-            if name in annotations:
-                expected = annotations[name]  
-                if not TypeChecker._valid_type(value, expected):
-                    reason = f"Argument '{name}' must be of type '{expected}', but got '{type(value)}'"
-                    violations[name] = [value, reason]
-
+        violations = TypeChecker.validate_return(func, result)
+        violations.update(TypeChecker.validate_args(func, *args, **kwargs))
         return violations

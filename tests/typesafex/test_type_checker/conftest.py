@@ -13,7 +13,7 @@ def simple_func():
 
 # function with advanced type hints name: str, a: int
 @pytest.fixture
-def advanced_func_simple_type_hints() -> str:
+def advanced_func_simple_type_hints():
     @ensure_types
     def greet(name: str, a: int):
         return f"hi, {name}"
@@ -23,7 +23,7 @@ def advanced_func_simple_type_hints() -> str:
 @pytest.fixture
 def advanced_func_advanced_type_hints():
     @ensure_types
-    def greet(name: Optional[str], a: Dict[List[Any]])-> Optional[str]:
+    def greet(name: Optional[str], a: Dict[str, List[Any]])-> Optional[str]:
         return  [99, 100, 101]
 
     return greet

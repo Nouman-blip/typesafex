@@ -1,12 +1,13 @@
 from pathlib import Path
 import yaml
+import copy
 import os
 
 # if .typesafex.yaml fails the system stil works
 DEFAULT_CONFIG = {
     "mode": "strict",  # default
     "plugins": {
-        "enabled": "true",
+        "enabled": True,
         "paths": [
             'plugins/slack_notifier.py',
             'plugins/violation_counter.py',
@@ -14,13 +15,13 @@ DEFAULT_CONFIG = {
         ]
     },
     "test_generation": {
-        "export_test_stub": "false",
+        "export_test_stub": False,
         "export_stub_path": "tests/generated",
-        "include_docstring": "true"
+        "include_docstring": True
     },
     "reporting": {
-        "enabled": "true",
-        "export_report": "false",
+        "enabled": True,
+        "export_report": False,
         "json_file_path": "reports/violations.json"
     },
     
@@ -41,13 +42,13 @@ def load_config()->dict:
                 user_config = yaml.safe_load(f) or {}
                 return merge_dicts(DEFAULT_CONFIG,user_config)
                 
-    return DEFAULT_CONFIG
+    return copy.deepcopy(DEFAULT_CONFIG)
 
 def merge_dicts(default: dict, override: dict) -> dict:
     """
     Recursively merge two dictionaries-useful when user override partial config
     """
-    merged = default.copy()
+    merged = copy.deepcopy(default)
     for key, value in override.items():
         if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
             merged[key] = merge_dicts(merged[key], value)

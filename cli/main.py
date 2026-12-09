@@ -1,7 +1,12 @@
 from config.loader import load_config
 from core.plugin_manager import PluginManager
-from core.engine import mode_context,export_test_stub_context,report_context,ci_context,fail_on_warn_context
+from core.engine import (mode_context, export_test_stub_context, report_context, ci_context,
+                         fail_on_warn_context, compute_exit_code, reset_session,
+                         get_session_violations, VALID_MODES)
+from pathlib import Path
 from typing import Optional
+import runpy
+import sys
 import typer
 
 # main entry point for cli
@@ -10,17 +15,15 @@ app=typer.Typer(help="TypeSafeX CLI tool. Use 'typesafex --help' subcommands.")
 # load the config 
 CONFIG= load_config()
 
-from decorators.ensure_types import ensure_types
-from decorators.ensures import ensures
-from decorators.requires import requires
-
-@ensure_types
-def greet(name: str,a:str) -> str:
-    return f"{name},bhai"
-
 
 @app.command(help="Check contracts in your code.")
 def check(
+         target: Path = typer.Argument(
+            ...,
+            exists=True,
+            dir_okay=False,
+            help="Python script to run with contracts enforced.",
+         ),
          mode_override: Optional[str] = typer.Option(
             None,  #defualt value
             "--mode",  # long form of the option
@@ -56,33 +59,43 @@ def check(
     Scans,activate, and optionally enforce runtime contracts on decoratored 
      Python code
 
-     like e.g typesefaex check file
-       or typesafex check file --mode warn
+     like e.g typesafex check script.py
+       or typesafex check script.py --mode warn
     
     """
     effective_mode = mode_override if mode_override is not None else CONFIG['mode']
+    if effective_mode not in VALID_MODES:
+        typer.echo(f"Invalid mode '{effective_mode}'. Choose from: {', '.join(VALID_MODES)}", err=True)
+        raise typer.Exit(code=2)
     mode_token = mode_context.set(effective_mode)
     # Set the export_test context variable based on the command line option
-    effective_export_test= export_test if export_test else CONFIG['test_generation']['export_test_stub'] 
+    effective_export_test= export_test or bool(CONFIG['test_generation']['export_test_stub'])
     export_test_token = export_test_stub_context.set(effective_export_test)
     # Set the report context variable based on the command line option
-    effective_report = report if report else CONFIG['reporting']['export_report']
+    effective_report = report or bool(CONFIG['reporting']['export_report'])
     report_token = report_context.set(effective_report)
     # Set the CI context variable based on the command line option
-    effective_ci = ci if ci else False
-    ci_token = ci_context.set(effective_ci)
+    ci_token = ci_context.set(bool(ci))
     # Set the fail_on_warn context variable based on the command line option
-    effective_fail_on_warn = fail_on_warn if fail_on_warn else False
-    fail_on_warn_token = fail_on_warn_context.set(effective_fail_on_warn)
+    fail_on_warn_token = fail_on_warn_context.set(bool(fail_on_warn))
+
+    reset_session()
+    script = target.resolve()
+    # let the script import modules that sit next to it
+    sys.path.insert(0, str(script.parent))
     try:
-        result = greet('nouman', a=9)
-        print(f"Result: {result}")
+        runpy.run_path(str(script), run_name="__main__")
+        violations = get_session_violations()
+        typer.echo(f"[TYPESAFEX] Checked {target}: {len(violations)} violation(s) in '{effective_mode}' mode.")
+        exit_code = compute_exit_code(effective_mode, bool(ci), bool(fail_on_warn))
     finally:
+        sys.path.remove(str(script.parent))
         mode_context.reset(mode_token)
         export_test_stub_context.reset(export_test_token)
         report_context.reset(report_token)
         ci_context.reset(ci_token)
         fail_on_warn_context.reset(fail_on_warn_token)
+    raise typer.Exit(code=exit_code)
 
 
 @app.command(help="List all loaded plugins.")

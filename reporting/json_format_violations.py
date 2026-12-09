@@ -37,7 +37,7 @@ class ViolationJson:
                 with open(file_path, 'r', encoding='utf-8') as file:
                     existing_data = json.load(file)
                 # If the data is the same, do not overwrite
-                if existing_data == violation_data:
+                if existing_data == json.loads(json.dumps(violation_data, default=repr)):
                     print(f"No changes detected. Not overwriting {file_path}.")
                     return
             except (FileNotFoundError, json.JSONDecodeError):
@@ -46,7 +46,7 @@ class ViolationJson:
         
         try:
             with open(file_path, 'w', encoding='utf-8') as file:
-                json.dump(violation_data, file, indent=4, ensure_ascii=False)
+                json.dump(violation_data, file, indent=4, ensure_ascii=False, default=repr)
             print(f"Violation data saved to {file_path}")
         except IOError as e:
             print(f"Error saving violation data to {file_path}: {e}")

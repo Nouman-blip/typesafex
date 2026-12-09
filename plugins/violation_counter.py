@@ -18,7 +18,7 @@ class ViolationCounter(PluginBase):
       count the number of current violations
       """ 
      # If the violation is not None, increment the counter
-      if Violation:
+      if violation:
         self.counted_violation += 1
         
       print(f"[VIOLATIONCOUNTER] 🚫 Number of violations right now = {self.counted_violation}.")

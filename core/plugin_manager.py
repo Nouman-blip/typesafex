@@ -3,6 +3,10 @@ import importlib.util
 from pathlib import Path
 from typing import Any
 
+# folder that holds TypeSafeX's own packages (so built-in plugin paths such as
+# "plugins/slack_notifier.py" work from any working directory)
+PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+
 class PluginManager:
     """
     PluginManager: This class
@@ -18,7 +22,11 @@ class PluginManager:
         """
         load_config and initialize plugins
         """
-        self.plugins = self._load_plugins(config["plugins"]["paths"])
+        plugin_config = config.get("plugins", {})
+        enabled = plugin_config.get("enabled", True)
+        if isinstance(enabled, str):
+            enabled = enabled.strip().lower() not in ("false", "0", "no", "off")
+        self.plugins = self._load_plugins(plugin_config.get("paths", [])) if enabled else []
 
     def _load_plugins(self,paths:list)->list:
         """
@@ -35,6 +43,7 @@ class PluginManager:
         """
         import plugin from a given path 
         """
+        path = self._resolve_path(path)
         module_name = Path(path).stem
         # Create a module spec and load the module
         spec = importlib.util.spec_from_file_location(module_name, path)
@@ -47,6 +56,18 @@ class PluginManager:
             raise ValueError(f"[PLUGIN ERROR] Plugin '{path}' must define a class named 'Plugin'.")
         plugin_instance = plugin_class()
         return plugin_instance
+
+    @staticmethod
+    def _resolve_path(path: str) -> str:
+        """
+        paths are relative to the current directory; fall back to the
+        TypeSafeX install folder for the built-in plugins
+        """
+        candidate = Path(path)
+        if candidate.exists() or candidate.is_absolute():
+            return str(candidate)
+        builtin = PACKAGE_ROOT / candidate
+        return str(builtin) if builtin.exists() else str(candidate)
 
     def dispatch(self,hook_name:str, *args:Any)->None:
         """

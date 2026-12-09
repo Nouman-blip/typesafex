@@ -3,50 +3,66 @@
 """
 you specify preconditions like @requires(state=open). if the condition not met
 the function won't run, preventing invalid states.
+
+usage:
+    @requires({
+        "amount": [("amount > 0", lambda amount: amount > 0)],
+        "name":   [("name is not empty", lambda name: bool(name))],
+    })
+    def deposit(name, amount): ...
+
+In strict mode a failing precondition blocks the call (it returns None).
+In warn/off mode the function still runs.
 """
 from functools import wraps
 from contracts.violations import Violation
-from core.engine import Engine
-import contextvars
+from core.engine import Engine, is_check_disabled
 import inspect
+
 
 def requires(*conditions):
     def requires_decorator(func):
+        sig = inspect.signature(func)
+
         @wraps(func)
         def wrapper(*args, **kwargs):
-            engine=Engine()
+            if is_check_disabled(wrapper):
+                return func(*args, **kwargs)
+            engine = Engine()
             violations = []
-            sig = inspect.signature(func)
             bound = sig.bind(*args, **kwargs)
             bound.apply_defaults()
             arguments_ = bound.arguments
-            #failed_conditions in conditions by dict comprehension
-            failed_conditions = {arg_name:[(label, func_(arguments_[arg_name])) for label, func_ in cond_list if not func_(arguments_[arg_name])] for arg_name, cond_list in conditions[0].items() if arg_name in arguments_.keys()}
-            keep_only_non_empty_list_value = {arg_name: result_list for arg_name, result_list in failed_conditions.items() if result_list}
-            only_labels_list_value = {arg_name: [condition_label for condition_label, bool_val in violate_list] for arg_name, violate_list in keep_only_non_empty_list_value.items()}
-            
-            violations_results = {arg_name: [(arg_name,arguments_[arg_name], label) for label in condition_list] for arg_name, condition_list in only_labels_list_value.items()}
-            #flatten into single list of tuples final -results 
-            results_list=[violate_result for sublist in violations_results.values() for violate_result in sublist]
-        
-            if results_list:
-                for result in results_list:
-                    violations.append(Violation(
-                        func=func.__name__,
-                        arg_name=result[0],
-                        arg_val=result[1],
-                        condition=result[2],
-                        reason=f"Pre-condition failed: {result[2]}",
-                        location='precondition',
-                        args=args,
-                        kwargs=kwargs
-                    ))
+
+            # each condition group is a dict {arg_name: [(label, predicate), ...]}
+            for group in conditions:
+                for arg_name, cond_list in group.items():
+                    if arg_name not in arguments_:
+                        continue
+                    value = arguments_[arg_name]
+                    for label, predicate in cond_list:
+                        try:
+                            passed = predicate(value)
+                            reason = f"Pre-condition failed: {label}"
+                        except Exception as e:
+                            passed = False
+                            reason = f"Error in pre-condition '{label}': {e}"
+                        if not passed:
+                            violations.append(Violation(
+                                func=func.__name__,
+                                arg_name=arg_name,
+                                arg_val=value,
+                                condition=label,
+                                reason=reason,
+                                location='precondition',
+                                args=args,
+                                kwargs=kwargs
+                            ))
+
             engine.handle_violations(func.__name__, violations)
-            # block func call if violation occur means before function call
-            if violations:
-                return
-            # call function call if no violations occur
-            result=func(*args,**kwargs)
-            return result
+            # block func call in strict mode if a precondition failed
+            if violations and engine._mode == "strict":
+                return None
+            return func(*args, **kwargs)
         return wrapper
     return requires_decorator
