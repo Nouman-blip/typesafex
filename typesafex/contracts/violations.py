@@ -14,7 +14,8 @@ class Violation:
                  arg_val: Any = None,
                  condition: str = "",
                  args: Sequence[Any] = (),
-                 kwargs: Optional[Mapping[str, Any]] = None) -> None:
+                 kwargs: Optional[Mapping[str, Any]] = None,
+                 value_name: Optional[str] = None) -> None:
         self.func = func
         self.arg_name = arg_name
         self.arg_val = arg_val
@@ -23,6 +24,9 @@ class Violation:
         self.location = location
         self.args = tuple(args)
         self.kwargs = dict(kwargs or {})
+        # the name the condition uses for the checked value, e.g. "balance" in
+        # ``lambda balance: balance >= 0``; None when it is not known
+        self.value_name = value_name
 
     @property
     def call(self) -> str:

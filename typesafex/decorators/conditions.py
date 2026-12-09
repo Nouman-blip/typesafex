@@ -64,6 +64,18 @@ def describe(predicate: Callable[..., Any]) -> str:
     return ast.unparse(candidates[0].body)
 
 
+def parameter_name(predicate: Callable[..., Any]) -> Optional[str]:
+    """
+    The name a one-argument predicate gives the value it checks
+    (``lambda balance: balance >= 0`` -> ``balance``), or None when it is not a
+    plain function of exactly one positional argument.
+    """
+    code = getattr(predicate, "__code__", None)
+    if code is None or code.co_argcount != 1:
+        return None
+    return code.co_varnames[0]
+
+
 def normalize(spec: Any) -> List[Condition]:
     if callable(spec):
         return [(describe(spec), spec)]

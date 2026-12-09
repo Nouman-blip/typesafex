@@ -71,6 +71,47 @@ def test_ensures_bare_callable(strict_mode, violations):
     assert violations()[0]["condition"] == "result >= 0"
 
 
+def test_ensures_stub_uses_result_whatever_the_lambda_calls_it(strict_mode, violations, monkeypatch):
+    stubs = []
+    real = engine_module.TestGenerator
+
+    def capture(*args, **kwargs):
+        stub = real(*args, **kwargs)
+        stubs.append(str(stub))
+        return stub
+
+    monkeypatch.setattr(engine_module, "TestGenerator", capture)
+
+    @ensures(lambda balance: balance >= 0)
+    def withdraw(balance, amount):
+        return balance - amount
+
+    assert withdraw(10, 50) == -40
+    assert violations()[0]["condition"] == "balance >= 0"
+    assert "assert result >= 0" in stubs[0]
+
+
+def test_ensures_keeps_each_conditions_own_name_when_labels_match(strict_mode, violations, monkeypatch):
+    stubs = []
+    real = engine_module.TestGenerator
+
+    def capture(*args, **kwargs):
+        stubs.append(str(real(*args, **kwargs)))
+        return stubs[-1]
+
+    monkeypatch.setattr(engine_module, "TestGenerator", capture)
+
+    # the same label on two conditions whose predicates name the value differently
+    @ensures(("value >= 0", lambda value: value >= 0), ("value >= 0", lambda other: other >= 0))
+    def f(x):
+        return x
+
+    f(-3)
+    assert [v["condition"] for v in violations()] == ["value >= 0", "value >= 0"]
+    assert "assert result >= 0" in stubs[0]
+    assert "assert value >= 0" in stubs[1]
+
+
 # ---- async functions ----------------------------------------------------------------------------
 
 def test_async_functions_are_checked(strict_mode, violations):

@@ -174,6 +174,7 @@ class Engine:
                     args=violation.args,
                     kwargs=violation.kwargs,
                     reason=violation.reason,
+                    value_name=getattr(violation, "value_name", None),
                 )
                 self.plugin_manager.dispatch("on_test_generated", violation.func, violation.location,
                                              self._export_test_stub, str(test_stub))
