@@ -2,10 +2,12 @@
 TypeSafeX command line interface.
 
     typesafex check script.py [--mode strict|warn|off] [--report] [--export-test] [--ci] [--fail-on-warn]
+                              [--log-level debug|info|warning|error | --quiet]
     typesafex plugins | config | version
 """
 from __future__ import annotations
 
+import logging
 import runpy
 import sys
 from pathlib import Path
@@ -29,6 +31,8 @@ from typesafex.core.engine import (
 )
 from typesafex.core.plugin_manager import PluginManager
 
+LOG_LEVELS = ("debug", "info", "warning", "error")
+
 app = typer.Typer(help="TypeSafeX: runtime contract enforcement for Python.", no_args_is_help=True)
 
 
@@ -44,12 +48,31 @@ def check(
     ci: bool = typer.Option(False, "--ci", "-c", help="CI mode: exit 1 when violations are found."),
     fail_on_warn: bool = typer.Option(False, "--fail-on-warn", "-f",
                                       help="In CI, treat warnings as a failed build."),
+    log_level: Optional[str] = typer.Option(None, "--log-level", "-l",
+                                            help="TypeSafeX log level: debug, info, warning or error."),
+    quiet: bool = typer.Option(False, "--quiet", "-q",
+                               help="Only log violations and warnings (same as --log-level warning): "
+                                    "hides the suggested tests."),
 ) -> None:
     config = engine.CONFIG
     effective_mode = mode_override if mode_override is not None else config["mode"]
     if effective_mode not in VALID_MODES:
         typer.echo(f"Invalid mode '{effective_mode}'. Choose from: {', '.join(VALID_MODES)}", err=True)
         raise typer.Exit(code=2)
+    if quiet and log_level is not None:
+        typer.echo("Use either --quiet or --log-level, not both.", err=True)
+        raise typer.Exit(code=2)
+    if quiet:
+        log_level = "warning"
+    if log_level is not None and log_level.lower() not in LOG_LEVELS:
+        typer.echo(f"Invalid log level '{log_level}'. Choose from: {', '.join(LOG_LEVELS)}", err=True)
+        raise typer.Exit(code=2)
+
+    # only TypeSafeX's own logger, and only for this run
+    logger = logging.getLogger("typesafex")
+    old_level = logger.level
+    if log_level is not None:
+        logger.setLevel(log_level.upper())
 
     tokens = [
         (mode_context, mode_context.set(effective_mode)),
@@ -73,6 +96,7 @@ def check(
         typer.echo(f"TypeSafeX checked {target}: {count} violation(s) in '{effective_mode}' mode.")
         exit_code = compute_exit_code(effective_mode, ci, fail_on_warn)
     finally:
+        logger.setLevel(old_level)
         sys.argv = old_argv
         if script_dir in sys.path:
             sys.path.remove(script_dir)
