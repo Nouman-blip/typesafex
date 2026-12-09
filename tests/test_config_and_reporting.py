@@ -45,6 +45,26 @@ def test_generator_without_arg_name():
     assert "assert result >= 0" in str(stub)
 
 
+def test_postcondition_stub_refers_to_result_not_the_lambda_parameter():
+    stub = str(TestGenerator("withdraw", "result", -40, "postcondition", "balance >= 0",
+                             args=(10, 50), value_name="balance"))
+    tree = ast.parse(stub)
+    assert "result = withdraw(10, 50)" in stub
+    assert "assert result >= 0" in stub
+    names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    assert "balance" not in names
+
+
+def test_postcondition_rename_leaves_attributes_and_prose_alone():
+    stub = str(TestGenerator("f", "result", 1, "postcondition", "acct.balance >= balance",
+                             value_name="balance"))
+    assert "assert acct.balance >= result" in stub
+    prose = str(TestGenerator("f", "result", 1, "postcondition", "balance never negative",
+                              value_name="balance"))
+    assert "balance never negative" in prose
+    ast.parse(prose)
+
+
 def test_generated_stub_uses_the_full_call():
     stub = str(TestGenerator("withdraw", "amount", -5, "precondition", "amount > 0",
                              args=(100,), kwargs={"amount": -5}, reason="Pre-condition failed: amount > 0"))

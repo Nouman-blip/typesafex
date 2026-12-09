@@ -21,12 +21,17 @@ F = TypeVar("F", bound=Callable[..., Any])
 def ensures(*specs: Any) -> Callable[[F], F]:
     conditions = cond.normalize(list(specs))
 
+    # each condition with the name its predicate gives the return value
+    named = [(condition, cond.parameter_name(condition[1])) for condition in conditions]
+
     def decorator(func: F) -> F:
         def after(engine, args, kwargs, result, _state) -> None:
             violations = [
                 Violation(func=func.__name__, arg_name="result", arg_val=result, condition=label,
-                          reason=reason, location="postcondition", args=args, kwargs=kwargs)
-                for label, reason in cond.check(conditions, result, "Post-condition")
+                          reason=reason, location="postcondition", args=args, kwargs=kwargs,
+                          value_name=value_name)
+                for condition, value_name in named
+                for label, reason in cond.check([condition], result, "Post-condition")
             ]
             engine.handle_violations(func.__name__, violations)
 
