@@ -6,6 +6,9 @@
 - Release workflow that publishes to PyPI on each GitHub Release (trusted publishing).
 - CONTRIBUTING guide, code of conduct, issue and pull request templates.
 
+### Fixed
+- Validate `Literal` annotations using exact type and value equality.
+
 ## 0.2.0
 
 ### Added

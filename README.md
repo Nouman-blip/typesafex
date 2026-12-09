@@ -36,7 +36,7 @@ $ echo $?
 ## Features
 
 - **Deep runtime type checking** with `@ensure_types`: `List`, `Dict`, `Set`,
-  `Tuple`, `Optional`, `Union`, `X | Y`, `TypeVar`, user generics and string
+  `Tuple`, `Optional`, `Union`, `X | Y`, `TypeVar`, `Literal`, user generics and string
   annotations, checked recursively. Errors point at the **exact element** that is
   wrong (`scores['math'][1]`), not just "expected dict".
 - **Design by contract**: `@requires` (preconditions, which block the call in

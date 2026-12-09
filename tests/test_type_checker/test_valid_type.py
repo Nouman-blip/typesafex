@@ -1,4 +1,4 @@
-from typing import Any, Dict, FrozenSet, Generic, List, Optional, Set, Tuple, TypeVar, Union
+from typing import Any, Dict, FrozenSet, Generic, List, Literal, Optional, Set, Tuple, TypeVar, Union
 
 import pytest
 
@@ -28,6 +28,20 @@ class Box(Generic[T]):
     (3.0, Union[int, str], False),
     (None, int | None, True),
     ("x", int | None, False),
+    # Literal (exact type and value)
+    ("a", Literal["a", "b"], True),
+    ("z", Literal["a", "b"], False),
+    (True, Literal[True], True),
+    (1, Literal[True], False),
+    (True, Literal[1], False),
+    (1.0, Literal[1], False),
+    (None, Literal[None], True),
+    ("None", Literal[None], False),
+    (2, Literal[1, 2], True),
+    ([1, 2], list[Literal[1, 2]], True),
+    ([1, 3], list[Literal[1, 2]], False),
+    (None, Optional[Literal["a"]], True),
+    ("z", Optional[Literal["a"]], False),
     # List
     ([1, 2], List[int], True),
     ([1, "2"], List[int], False),

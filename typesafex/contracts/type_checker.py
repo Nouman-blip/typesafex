@@ -4,7 +4,7 @@ Runtime checking of values against type hints.
 Supports plain classes, ``Any``, ``None``, ``Optional``/``Union`` (including
 ``X | Y``), ``List``/``list``, ``Dict``/``dict``, ``Set``/``FrozenSet``,
 ``Tuple`` (fixed length, ``Tuple[X, ...]`` and ``Tuple[()]``), ``TypeVar``
-(bound and constrained) and user-defined generics such as ``Box[int]``.
+(bound and constrained), ``Literal`` (exact value and type) and user-defined generics such as ``Box[int]``.
 Containers are checked element by element, recursively.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import functools
 import inspect
 import types
 import typing
-from typing import Any, Callable, Dict, FrozenSet, List, Set, Tuple, TypeVar, Union, get_args, get_origin
+from typing import Any, Callable, Dict, FrozenSet, List, Literal, Set, Tuple, TypeVar, Union, get_args, get_origin
 
 # {name: [value, reason]}
 Found = Dict[str, List[Any]]
@@ -62,6 +62,10 @@ class TypeChecker:
         # Union[X, Y], Optional[X] and X | Y
         if origin is Union or origin is types.UnionType:
             return any(TypeChecker._valid_type(value, arg) for arg in args)
+
+        # Literal values must match both type and value (True is not Literal[1]).
+        if origin is Literal:
+            return any(type(value) is type(arg) and value == arg for arg in args)
 
         # List[X]
         if origin in (list, List):
