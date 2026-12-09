@@ -1,20 +1,68 @@
 [build-system]
-requires = ["setuptools>=42", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "typesafex"
-version = "0.1.0"
-description = "Prevent your Python code from lying — before it ships."
+dynamic = ["version"]
+description = "Runtime contract enforcement for Python: type checks, pre/postconditions, CI gating and test suggestions."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Nouman Khan" }]
 requires-python = ">=3.10"
 dependencies = [
-    "typer",
+    "typer>=0.9",
+    "pyyaml>=6.0",
+]
+keywords = ["design-by-contract", "type-checking", "runtime", "testing", "ci"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
 ]
 
+[project.optional-dependencies]
+dev = ["pytest>=7", "pytest-cov", "ruff"]
+
 [project.scripts]
-typesafex="cli.main:app"
+typesafex = "typesafex.cli.main:app"
+
+[project.urls]
+Homepage = "https://github.com/Nouman-blip/typesafex"
+Issues = "https://github.com/Nouman-blip/typesafex/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "typesafex.__version__" }
 
 [tool.setuptools.packages.find]
-where=['.']
-include = ["cli", "core", "config", "plugins", "runtime", "contracts", "decorators","reporting"]
+include = ["typesafex*"]
+
+[tool.setuptools.package-data]
+typesafex = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["typesafex"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["UP006", "UP007", "UP035", "UP045", "B904"]
+
+[tool.ruff.lint.per-file-ignores]
+"typesafex/cli/main.py" = ["B008"]  # typer declares options as defaults
