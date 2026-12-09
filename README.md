@@ -59,6 +59,12 @@ $ echo $?
 ## Install
 
 ```bash
+pip install typesafex
+```
+
+or the latest development version:
+
+```bash
 pip install git+https://github.com/Nouman-blip/typesafex.git
 ```
 
@@ -229,6 +235,12 @@ ruff check .
 
 CI runs lint and the test suite on Python 3.10 to 3.13, enforces at least 90%
 coverage, and runs the CLI against `examples/demo.py`.
+
+## Contributing
+
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) to get set up,
+and look for issues labelled
+[`good first issue`](https://github.com/Nouman-blip/typesafex/labels/good%20first%20issue).
 
 ## Roadmap
 

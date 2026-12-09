@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Release workflow that publishes to PyPI on each GitHub Release (trusted publishing).
+- CONTRIBUTING guide, code of conduct, issue and pull request templates.
+
 ## 0.2.0
 
 ### Added

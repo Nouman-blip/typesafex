@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "typesafex"
-version = "0.2.0"
+dynamic = ["version"]
 description = "Runtime contract enforcement for Python: type checks, pre/postconditions, CI gating and test suggestions."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Nouman Khan" }]
 requires-python = ">=3.10"
 dependencies = [
@@ -18,7 +19,6 @@ keywords = ["design-by-contract", "type-checking", "runtime", "testing", "ci"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -38,6 +38,9 @@ typesafex = "typesafex.cli.main:app"
 [project.urls]
 Homepage = "https://github.com/Nouman-blip/typesafex"
 Issues = "https://github.com/Nouman-blip/typesafex/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "typesafex.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["typesafex*"]
