@@ -37,8 +37,10 @@ $ echo $?
 
 - **Deep runtime type checking** with `@ensure_types`: `List`, `Dict`, `Set`,
   `Tuple`, `Optional`, `Union`, `X | Y`, `TypeVar`, user generics and string
-  annotations, checked recursively. Errors point at the **exact element** that is
-  wrong (`scores['math'][1]`), not just "expected dict".
+  annotations, checked recursively. Reusable sequence, set and mapping ABCs also
+  check their elements; `Iterable` and `Iterator` check only the outer type to avoid
+  consuming generators. Errors point at the **exact element** that is wrong
+  (`scores['math'][1]`), not just "expected dict".
 - **Design by contract**: `@requires` (preconditions, which block the call in
   strict mode) and `@ensures` (postconditions). Labels are generated from the lambda
   source, so `lambda amount: amount > 0` is reported as `amount > 0`.
