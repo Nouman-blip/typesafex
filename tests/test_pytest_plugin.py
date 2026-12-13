@@ -31,7 +31,8 @@ def test_pytest_plugin_modes(pytester, option, outcome, mode):
 
 def test_without_option_preserves_normal_behavior(pytester):
     pytester.makepyfile(TEST_SOURCE)
-    pytester.makeconftest("import typesafex\ntypesafex.configure(mode='off')")
+    pytester.makeconftest("import sys\nassert 'typesafex' not in sys.modules\n"
+                          "import typesafex\ntypesafex.configure(mode='off')")
     result = pytester.runpytest_subprocess("-q")
     result.assert_outcomes(passed=1)
     assert "TypeSafeX:" not in result.stdout.str()
