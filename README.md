@@ -135,6 +135,25 @@ def test_withdraw_precondition():
     assert -5 > 0
 ```
 
+## pytest integration
+
+Install TypeSafeX into the environment where pytest runs. The plugin is
+registered automatically but changes no settings unless requested:
+
+```bash
+pytest --typesafex
+pytest --typesafex=warn
+pytest tests/ --typesafex=strict
+```
+
+Strict mode raises `ContractViolationError` for broken contracts, so uncaught
+violations fail the test. Warn mode records violations without raising; the
+application's own exceptions or assertions can still fail a test. Both modes
+print a session summary by contract type. Explicit `=strict` is recommended
+when putting the option before positional test paths. Prior in-process
+configuration is restored at session cleanup. The summary covers records in
+the current process that have not been cleared by application code.
+
 ## Configuration
 
 `./.typesafex.yaml` (or `~/.typesafex.yaml`) is merged over the built-in
