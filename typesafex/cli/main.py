@@ -1,7 +1,8 @@
 """
 TypeSafeX command line interface.
 
-    typesafex check script.py [--mode strict|warn|off] [--report] [--report-html PATH] [--export-test] [--ci] [--fail-on-warn]
+    typesafex check script.py [--mode strict|warn|off] [--report] [--report-html PATH]
+                              [--export-test] [--ci] [--fail-on-warn]
     typesafex plugins | config | version
 """
 from __future__ import annotations
