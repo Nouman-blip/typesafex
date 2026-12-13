@@ -6,6 +6,9 @@
 - Release workflow that publishes to PyPI on each GitHub Release (trusted publishing).
 - CONTRIBUTING guide, code of conduct, issue and pull request templates.
 
+### Fixed
+- Type mismatch test suggestions use a contract exception assertion rather than an unconditional TODO failure.
+
 ## 0.2.0
 
 ### Added

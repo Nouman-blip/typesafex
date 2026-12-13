@@ -20,6 +20,7 @@ logger = logging.getLogger("typesafex")
 FILE_HEADER = (
     "# Regression tests suggested by TypeSafeX.\n"
     "# Import the function under test, then turn each suggestion into a real test.\n"
+    "# Type mismatch tests require strict mode and raise_on_violation=True.\n"
 )
 
 
