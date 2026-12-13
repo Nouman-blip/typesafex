@@ -48,7 +48,7 @@ $ echo $?
 - **CI gating**: `--ci` / `--fail-on-warn` set the process exit code.
 - **Regression-test suggestions**: every violation becomes a ready-to-edit
   pytest stub, optionally written to `tests/generated/`.
-- **JSON reports** with totals per function and per contract type, written atomically.
+- **JSON and standalone HTML reports** with totals per function and per contract type, written atomically.
 - **Plugin system**: a lifecycle hook API (`on_violation`, `on_pass`,
   `on_test_generated`). Plugins load from a module name or file path and
   are isolated, so a failing plugin never crashes your program. It ships with a
@@ -114,6 +114,7 @@ except typesafex.ContractViolationError as err:
 typesafex check app.py                         # strict mode (default)
 typesafex check app.py --mode warn             # log warnings, keep running
 typesafex check app.py --report                # write reports/violations.json
+typesafex check app.py --report-html reports/violations.html
 typesafex check app.py --export-test           # write suggested tests to tests/generated/
 typesafex check app.py --ci                    # exit 1 on any violation
 typesafex check app.py --mode warn --ci --fail-on-warn
@@ -134,6 +135,11 @@ def test_withdraw_precondition():
     result = withdraw(100, -5)
     assert -5 > 0
 ```
+
+HTML reports are written after a completed run or a raised contract violation,
+including a failing CI check. They need no external assets or JavaScript and can
+be requested alongside JSON. Like JSON reports, they may contain sensitive
+argument values; review before sharing CI artifacts.
 
 ## Configuration
 
@@ -246,7 +252,6 @@ and look for issues labelled
 
 - `@invariant` for class invariants
 - pytest plugin (`pytest --typesafex`) to enforce contracts during test runs
-- HTML report
 - publish to PyPI
 
 ## License
