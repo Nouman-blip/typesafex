@@ -1,7 +1,7 @@
 """
 TypeSafeX command line interface.
 
-    typesafex check script.py [--mode strict|warn|off] [--report] [--export-test] [--ci] [--fail-on-warn]
+    typesafex check script.py [--mode strict|warn|off] [--report] [--report-html PATH] [--export-test] [--ci] [--fail-on-warn]
     typesafex plugins | config | version
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ import typer
 
 from typesafex import __version__
 from typesafex.config.loader import load_config
+from typesafex.contracts.violations import ContractViolationError
 from typesafex.core import engine
 from typesafex.core.engine import (
     VALID_MODES,
@@ -28,6 +29,7 @@ from typesafex.core.engine import (
     reset_session,
 )
 from typesafex.core.plugin_manager import PluginManager
+from typesafex.reporting.html_format_violations import ViolationHtml
 
 app = typer.Typer(help="TypeSafeX: runtime contract enforcement for Python.", no_args_is_help=True)
 
@@ -41,6 +43,8 @@ def check(
     export_test: bool = typer.Option(False, "--export-test", "-e",
                                      help="Write suggested regression tests to files."),
     report: bool = typer.Option(False, "--report", "-r", help="Write a JSON report of violations."),
+    report_html: Optional[Path] = typer.Option(None, "--report-html", dir_okay=False,
+                                               help="Write a standalone HTML report of violations."),
     ci: bool = typer.Option(False, "--ci", "-c", help="CI mode: exit 1 when violations are found."),
     fail_on_warn: bool = typer.Option(False, "--fail-on-warn", "-f",
                                       help="In CI, treat warnings as a failed build."),
@@ -68,7 +72,14 @@ def check(
     old_argv = sys.argv
     sys.argv = [str(script)]
     try:
-        runpy.run_path(str(script), run_name="__main__")
+        try:
+            runpy.run_path(str(script), run_name="__main__")
+        except ContractViolationError:
+            if report_html is not None:
+                ViolationHtml.save_to_file(report_html, get_session_violations())
+            raise
+        if report_html is not None:
+            ViolationHtml.save_to_file(report_html, get_session_violations())
         count = len(get_session_violations())
         typer.echo(f"TypeSafeX checked {target}: {count} violation(s) in '{effective_mode}' mode.")
         exit_code = compute_exit_code(effective_mode, ci, fail_on_warn)
