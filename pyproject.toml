@@ -35,9 +35,15 @@ dev = ["pytest>=7", "pytest-cov", "ruff"]
 [project.scripts]
 typesafex = "typesafex.cli.main:app"
 
+[project.entry-points.pytest11]
+typesafex = "typesafex_pytest"
+
 [project.urls]
 Homepage = "https://github.com/Nouman-blip/typesafex"
 Issues = "https://github.com/Nouman-blip/typesafex/issues"
+
+[tool.setuptools]
+py-modules = ["typesafex_pytest"]
 
 [tool.setuptools.dynamic]
 version = { attr = "typesafex.__version__" }
@@ -54,7 +60,7 @@ addopts = "-q"
 pythonpath = ["."]
 
 [tool.coverage.run]
-source = ["typesafex"]
+source = ["typesafex", "typesafex_pytest"]
 
 [tool.ruff]
 line-length = 120

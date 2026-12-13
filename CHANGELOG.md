@@ -5,6 +5,7 @@
 ### Added
 - Release workflow that publishes to PyPI on each GitHub Release (trusted publishing).
 - CONTRIBUTING guide, code of conduct, issue and pull request templates.
+- Opt-in pytest contract enforcement and session summary via `--typesafex` and `--typesafex=warn`.
 
 ## 0.2.0
 
