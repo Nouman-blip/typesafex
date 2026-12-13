@@ -5,7 +5,8 @@ Supports plain classes, ``Any``, ``None``, ``Optional``/``Union`` (including
 ``X | Y``), ``List``/``list``, ``Dict``/``dict``, ``Set``/``FrozenSet``,
 ``Tuple`` (fixed length, ``Tuple[X, ...]`` and ``Tuple[()]``), ``TypeVar``
 (bound and constrained) and user-defined generics such as ``Box[int]``.
-Containers are checked element by element, recursively.
+Reusable containers, including sequence, set and mapping ABCs, are checked
+recursively. Iterable and Iterator hints check the outer type only.
 """
 from __future__ import annotations
 
@@ -13,12 +14,16 @@ import functools
 import inspect
 import types
 import typing
+from collections import abc
 from typing import Any, Callable, Dict, FrozenSet, List, Set, Tuple, TypeVar, Union, get_args, get_origin
 
 # {name: [value, reason]}
 Found = Dict[str, List[Any]]
 _EMPTY = inspect.Signature.empty
 _EMPTY_TUPLES = (Tuple[()], tuple[()])  # get_args() differs between Python versions
+_SEQUENCE_ORIGINS = (list, List, abc.Sequence, abc.MutableSequence)
+_SET_ORIGINS = (set, Set, frozenset, FrozenSet, abc.Set, abc.MutableSet)
+_MAPPING_ORIGINS = (dict, Dict, abc.Mapping, abc.MutableMapping)
 
 
 @functools.lru_cache(maxsize=4096)
@@ -63,25 +68,20 @@ class TypeChecker:
         if origin is Union or origin is types.UnionType:
             return any(TypeChecker._valid_type(value, arg) for arg in args)
 
-        # List[X]
-        if origin in (list, List):
-            return isinstance(value, list) and (
+        # Reusable sequence and set containers: recursively check their elements.
+        if origin in _SEQUENCE_ORIGINS or origin in _SET_ORIGINS:
+            return isinstance(value, origin) and (
                 not args or all(TypeChecker._valid_type(item, args[0]) for item in value))
 
-        # Dict[K, V]
-        if origin in (dict, Dict):
-            if not isinstance(value, dict):
+        # Dict[K, V] and abstract mappings
+        if origin in _MAPPING_ORIGINS:
+            if not isinstance(value, origin):
                 return False
             if not args:
                 return True
             key_type, val_type = args
             return all(TypeChecker._valid_type(k, key_type) and TypeChecker._valid_type(v, val_type)
                        for k, v in value.items())
-
-        # Set[X] / FrozenSet[X]
-        if origin in (set, Set, frozenset, FrozenSet):
-            return isinstance(value, origin) and (
-                not args or all(TypeChecker._valid_type(item, args[0]) for item in value))
 
         # Tuple[T1, T2], Tuple[T, ...], Tuple[()]
         if origin in (tuple, Tuple):
@@ -96,7 +96,8 @@ class TypeChecker:
             return len(args) == len(value) and all(
                 TypeChecker._valid_type(item, type_) for item, type_ in zip(value, args, strict=True))
 
-        # other generics (e.g. Box[int] with class Box(Generic[T])): check the origin class only
+        # Iterable/Iterator stay outer-type-only: checking their elements could consume generators.
+        # Other generics (e.g. Box[int] with class Box(Generic[T])) also check the origin only.
         if origin is not None:
             try:
                 return isinstance(value, origin)
@@ -128,13 +129,12 @@ class TypeChecker:
         """
         valid = TypeChecker._valid_type
         origin, args = get_origin(expected), get_args(expected)
-        collections = (list, List, set, Set, frozenset, FrozenSet)
-        if args and isinstance(value, (list, set, frozenset)) and origin in collections:
+        if args and (origin in _SEQUENCE_ORIGINS or origin in _SET_ORIGINS) and isinstance(value, origin):
             for index, item in enumerate(value):
                 if not valid(item, args[0]):
-                    where = f"{path}[{index}]" if isinstance(value, list) else f"{path} item {item!r}"
+                    where = f"{path}[{index}]" if origin in _SEQUENCE_ORIGINS else f"{path} item {item!r}"
                     return TypeChecker.locate_mismatch(item, args[0], where)
-        if args and isinstance(value, dict) and origin in (dict, Dict):
+        if args and origin in _MAPPING_ORIGINS and isinstance(value, origin):
             key_type, val_type = args
             for k, v in value.items():
                 if not valid(k, key_type):

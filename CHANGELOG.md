@@ -6,6 +6,9 @@
 - Release workflow that publishes to PyPI on each GitHub Release (trusted publishing).
 - CONTRIBUTING guide, code of conduct, issue and pull request templates.
 
+### Fixed
+- Recursively validate reusable sequence, set and mapping ABCs, including mismatch locations; iterator checks remain non-consuming.
+
 ## 0.2.0
 
 ### Added
