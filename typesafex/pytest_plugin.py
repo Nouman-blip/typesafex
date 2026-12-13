@@ -5,15 +5,6 @@ from typesafex import configure, get_session_violations, reset_session
 from typesafex.core import engine
 
 
-def pytest_addoption(parser):
-    group = parser.getgroup("typesafex")
-    group.addoption(
-        "--typesafex", nargs="?", const="strict", default=None,
-        choices=("strict", "warn"),
-        help="Enforce TypeSafeX contracts in strict (default) or warn mode.",
-    )
-
-
 def pytest_configure(config):
     mode = config.getoption("typesafex")
     if mode is None:
