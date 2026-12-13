@@ -35,6 +35,9 @@ dev = ["pytest>=7", "pytest-cov", "ruff"]
 [project.scripts]
 typesafex = "typesafex.cli.main:app"
 
+[project.entry-points.pytest11]
+typesafex = "typesafex.pytest_plugin"
+
 [project.urls]
 Homepage = "https://github.com/Nouman-blip/typesafex"
 Issues = "https://github.com/Nouman-blip/typesafex/issues"
