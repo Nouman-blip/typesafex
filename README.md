@@ -135,6 +135,11 @@ def test_withdraw_precondition():
     assert -5 > 0
 ```
 
+Type mismatch suggestions use `pytest.raises(typesafex.ContractViolationError)`.
+Import the function under test and enable strict mode with `raise_on_violation=True`
+in your test setup before running these suggestions. The generated test imports
+pytest and TypeSafeX locally, including when appended to an existing export file.
+
 ## Configuration
 
 `./.typesafex.yaml` (or `~/.typesafex.yaml`) is merged over the built-in
