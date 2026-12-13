@@ -49,6 +49,15 @@ class TestGenerator:
 
     def __str__(self) -> str:
         what = self.reason or self.condition
+        if self.location == "type_checker":
+            description = " ".join(what.splitlines())
+            return (f"\n\ndef test_{self.func_name}_{self.location}():\n"
+                    f"    # TypeSafeX: {self.call} -> {description}\n"
+                    "    # Requires strict mode with raise_on_violation=True.\n"
+                    "    import pytest\n"
+                    "    import typesafex\n\n"
+                    "    with pytest.raises(typesafex.ContractViolationError):\n"
+                    f"        {self.call}\n")
         if self._is_expression(self.condition):
             check = f"    assert {self.condition}\n"
         else:
