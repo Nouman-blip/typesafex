@@ -5,6 +5,7 @@
 ### Added
 - Release workflow that publishes to PyPI on each GitHub Release (trusted publishing).
 - CONTRIBUTING guide, code of conduct, issue and pull request templates.
+- Standalone HTML violation reports via `check --report-html PATH`, with escaped values and atomic writes.
 
 ## 0.2.0
 
