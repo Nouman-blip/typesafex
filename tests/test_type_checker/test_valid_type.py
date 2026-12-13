@@ -1,4 +1,24 @@
-from typing import Any, Dict, FrozenSet, Generic, List, Optional, Set, Tuple, TypeVar, Union
+from collections import UserDict, UserList, abc
+from types import MappingProxyType
+from typing import (
+    AbstractSet,
+    Any,
+    Dict,
+    FrozenSet,
+    Generic,
+    Iterable,
+    Iterator,
+    List,
+    Mapping,
+    MutableMapping,
+    MutableSequence,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+    TypeVar,
+    Union,
+)
 
 import pytest
 
@@ -99,3 +119,63 @@ def test_no_return_annotation_is_skipped():
 ])
 def test_explain_points_at_the_wrong_element(value, expected, reason):
     assert TypeChecker.explain(value, expected, "name").startswith(reason)
+
+
+@pytest.mark.parametrize("value, expected, ok", [
+    ([1, 2], Sequence[int], True),
+    (["x"], Sequence[int], False),
+    ((1, "x"), Sequence[int], False),
+    (range(3), Sequence[int], True),
+    ("abc", Sequence[str], True),
+    ("abc", Sequence[int], False),
+    (b"abc", Sequence[int], True),
+    (UserList([1]), MutableSequence[int], True),
+    (UserList(["x"]), MutableSequence[int], False),
+    ((1,), MutableSequence[int], False),
+    (["x"], Sequence, True),
+    (frozenset({1}), AbstractSet[int], True),
+    (frozenset({"x"}), AbstractSet[int], False),
+    ({"x"}, abc.MutableSet[int], False),
+    (frozenset({1}), abc.MutableSet[int], False),
+    ({"a": 1}, Mapping[str, int], True),
+    ({1: 1}, Mapping[str, int], False),
+    ({"a": "x"}, Mapping[str, int], False),
+    (MappingProxyType({"a": "x"}), Mapping[str, int], False),
+    (MappingProxyType({"a": 1}), MutableMapping[str, int], False),
+    (UserDict({"a": "x"}), MutableMapping[str, int], False),
+    ({"a": [1, "x"]}, Mapping[str, Sequence[int]], False),
+    ({}, Mapping[str, int], True),
+    (["x"], Iterable[int], True),
+    (1, Iterable[int], False),
+])
+def test_abstract_container_elements(value, expected, ok):
+    assert TypeChecker._valid_type(value, expected) is ok
+
+
+@pytest.mark.parametrize("expected", [Iterable[int], Iterator[int]])
+def test_iterable_hints_do_not_consume_generators(expected):
+    values = iter(["x", 2])
+    assert TypeChecker._valid_type(values, expected)
+    assert next(values) == "x"
+    assert next(values) == 2
+
+
+@pytest.mark.parametrize("value, expected, path, inner", [
+    (("x",), Sequence[int], "name[0]", "x"),
+    (UserList([1, "x"]), MutableSequence[int], "name[1]", "x"),
+    ({"a": [1, "x"]}, Mapping[str, Sequence[int]], "name['a'][1]", "x"),
+    ({1: 2}, Mapping[str, int], "name key 1", 1),
+    (frozenset({"x"}), AbstractSet[int], "name item 'x'", "x"),
+    (UserDict({"a": "x"}), MutableMapping[str, int], "name['a']", "x"),
+])
+def test_abstract_container_mismatch_location(value, expected, path, inner):
+    assert TypeChecker.locate_mismatch(value, expected, "name") == (
+        path, str if path == "name key 1" else int, inner,
+    )
+
+
+def test_wrong_container_type_reports_outer_value():
+    value = ("x",)
+    assert TypeChecker.locate_mismatch(value, MutableSequence[int], "name") == (
+        "name", MutableSequence[int], value,
+    )
